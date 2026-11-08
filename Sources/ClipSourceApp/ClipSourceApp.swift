@@ -5,9 +5,11 @@ import SwiftUI
 @main
 struct ClipSourceApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    /// Off when another app (Clausium) shows the history: ClipSource keeps recording without an icon.
+    @AppStorage(MenuBarIcon.key) private var showIcon = true
 
     var body: some Scene {
-        MenuBarExtra {
+        MenuBarExtra(isInserted: $showIcon) {
             // Close the menu window after a copy, like the ⌥⌘V panel.
             HistoryView(onPicked: { NSApp.keyWindow?.orderOut(nil) })
                 .environmentObject(AppModel.shared)
@@ -83,6 +85,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// Opening the app again while its icon is hidden opens the history panel.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        MainActor.assumeIsolated { if !MenuBarIcon.isShown { panel?.show() } }
+        return true
+    }
+
     /// Widget taps: `clipsource://panel` opens the panel, `clipsource://restore/<id>` re-copies an entry.
     func application(_ application: NSApplication, open urls: [URL]) {
         MainActor.assumeIsolated {
@@ -92,10 +100,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     if let id = Int64(url.lastPathComponent) { AppModel.shared.restore(id: id) }
                 case "auth-callback":
                     break  // handled by the sign-in session
+                case "menubar":
+                    MenuBarIcon.apply(url)  // clipsource://menubar?show=0|1
                 default:
                     panel?.show()
                 }
             }
         }
+    }
+}
+
+
+/// Whether ClipSource shows its menu bar icon. Hidden, it keeps recording (⌥⌘V, hold ⌘V, copy toast and
+/// sync still work) and another app such as Clausium shows recent copies; reopening the app opens the panel.
+enum MenuBarIcon {
+    static let key = "showMenuBarIcon"
+
+    static var isShown: Bool { UserDefaults.standard.object(forKey: key) as? Bool ?? true }
+
+    static func set(_ shown: Bool) { UserDefaults.standard.set(shown, forKey: key) }
+
+    /// `clipsource://menubar?show=0|1`
+    static func apply(_ url: URL) {
+        let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "show" }?.value
+        set(value != "0")
     }
 }

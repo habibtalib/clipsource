@@ -17,6 +17,7 @@ struct SettingsView: View {
 }
 
 struct GeneralSettingsView: View {
+    @AppStorage(MenuBarIcon.key) private var showIcon = true
     @EnvironmentObject private var model: AppModel
     @State private var confirmClear = false
 
@@ -31,6 +32,8 @@ struct GeneralSettingsView: View {
                     }
                 }
                 Toggle("Launch at login", isOn: Binding(get: { model.launchAtLogin }, set: { model.launchAtLogin = $0 }))
+                Toggle("Show menu bar icon", isOn: $showIcon)
+                    .help("Hidden, ClipSource keeps recording; ⌥⌘V still opens the history, and opening the app again does too")
             }
 
             Section("Status") {
