@@ -102,6 +102,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                     break  // handled by the sign-in session
                 case "menubar":
                     MenuBarIcon.apply(url)  // clipsource://menubar?show=0|1
+                case "set":
+                    RemoteSettings.apply(url)  // clipsource://set?copyOnSelect=1 (from Clausium's settings)
+                case "settings":
+                    NSApp.activate(ignoringOtherApps: true)
+                    NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil)
                 default:
                     panel?.show()
                 }
@@ -124,5 +129,30 @@ enum MenuBarIcon {
     static func apply(_ url: URL) {
         let value = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "show" }?.value
         set(value != "0")
+    }
+}
+
+
+/// Settings another app (Clausium) may change: `clipsource://set?key=value`. Only these keys, each checked
+/// and set through the model so its side effects run (paste switcher, selection copier, widget).
+@MainActor
+enum RemoteSettings {
+    static func apply(_ url: URL) {
+        let model = AppModel.shared
+        for item in URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? [] {
+            guard let value = item.value else { continue }
+            let flag = value == "1" || value == "true"
+            switch item.name {
+            case "showCopyHUD": model.showCopyHUD = flag
+            case "holdToChoosePaste": model.holdToChoosePaste = flag
+            case "copyOnSelect": model.copyOnSelect = flag
+            case "widgetHidesContent": model.widgetHidesContent = flag
+            case "paused": model.paused = flag
+            case "menuBarFlashSeconds": if let n = Int(value), (0...15).contains(n) { model.menuBarFlashSeconds = n }
+            case "retentionDays": if let n = Int(value), (1...3650).contains(n) { model.retentionDays = n }
+            case "maxEntries": if let n = Int(value), (100...100_000).contains(n) { model.maxEntries = n }
+            default: break
+            }
+        }
     }
 }
