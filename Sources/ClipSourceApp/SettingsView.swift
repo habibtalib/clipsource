@@ -47,6 +47,9 @@ struct GeneralSettingsView: View {
                 Toggle("Show “Copied from …” toast after ⌘C", isOn: $model.showCopyHUD)
                 Toggle("Hold ⌘V to choose what to paste", isOn: $model.holdToChoosePaste)
                     .help("Tap ⌘V to paste as usual. Hold it to pick from recent copies; release ⌘ to paste. Needs Accessibility.")
+                if model.holdToChoosePaste {
+                    Stepper("Show \(model.switcherCount) recent copies when holding ⌘V", value: $model.switcherCount, in: 5...200, step: 5)
+                }
                 Toggle("Copy text automatically when highlighted", isOn: $model.copyOnSelect)
                     .help("Drag, double-click or ⇧-click to select text in any app and it goes to the clipboard. Password fields and excluded apps are skipped. Needs Accessibility.")
                 Toggle("Hide clipboard text in widgets", isOn: $model.widgetHidesContent)
@@ -68,8 +71,8 @@ struct GeneralSettingsView: View {
             }
 
             Section("History") {
-                Stepper("Keep for \(model.retentionDays) days", value: $model.retentionDays, in: 1...365)
-                Stepper("Keep at most \(model.maxEntries) entries", value: $model.maxEntries, in: 100...50000, step: 100)
+                Stepper("Keep for \(model.retentionDays) days", value: $model.retentionDays, in: 1...3650)
+                Stepper("Keep at most \(model.maxEntries) entries", value: $model.maxEntries, in: 1000...100_000, step: 1000)
                 HStack {
                     Button("Apply retention now") { model.prune() }
                     Spacer()

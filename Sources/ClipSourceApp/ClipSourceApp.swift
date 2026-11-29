@@ -150,6 +150,7 @@ enum RemoteSettings {
             case "paused": model.paused = flag
             case "menuBarFlashSeconds": if let n = Int(value), (0...15).contains(n) { model.menuBarFlashSeconds = n }
             case "retentionDays": if let n = Int(value), (1...3650).contains(n) { model.retentionDays = n }
+            case "switcherCount": if let n = Int(value), (5...200).contains(n) { model.switcherCount = n }
             case "maxEntries": if let n = Int(value), (100...100_000).contains(n) { model.maxEntries = n }
             default: break
             }

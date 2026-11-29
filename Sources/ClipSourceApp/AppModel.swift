@@ -53,6 +53,8 @@ final class AppModel: ObservableObject {
     @AppStorage("showCopyHUD") var showCopyHUD = true
     /// Hold ⌘V to choose which entry to paste (needs Accessibility).
     @AppStorage("holdToChoosePaste") var holdToChoosePaste = true { didSet { onPasteSwitcherSettingChanged?() } }
+    /// How many recent copies the hold-⌘V switcher lists (it scrolls; 1–9 jump to the first nine).
+    @AppStorage("switcherCount") var switcherCount = 30
     var onPasteSwitcherSettingChanged: (() -> Void)?
     var pasteSwitcher: PasteSwitcher?
 
@@ -89,8 +91,8 @@ final class AppModel: ObservableObject {
     @AppStorage("excludedBundleIds") var excludedBundleIdsText = PrivacyPolicy.defaultExcludedBundleIds.joined(separator: "\n") {
         didSet { applyPolicy() }
     }
-    @AppStorage("retentionDays") var retentionDays = 30
-    @AppStorage("maxEntries") var maxEntries = 5000
+    @AppStorage("retentionDays") var retentionDays = 365
+    @AppStorage("maxEntries") var maxEntries = 50_000
     @AppStorage("didPromptAX") private var didPromptAX = false
 
     private(set) var store: ClipStore?
@@ -241,8 +243,8 @@ final class AppModel: ObservableObject {
     }
 
     /// Newest entries for the hold-⌘V switcher.
-    func switcherEntries(limit: Int = 9) -> [ClipEntry] {
-        let recent = (try? store?.recent(limit: limit)) ?? []
+    func switcherEntries() -> [ClipEntry] {
+        let recent = (try? store?.recent(limit: min(max(switcherCount, 5), 200))) ?? []
         loadDetails(for: recent)
         return recent
     }

@@ -6,7 +6,7 @@ import SwiftUI
 /// Hold ⌘V to choose what to paste, like ⌘Tab for the clipboard.
 ///
 /// A quick ⌘V tap pastes as usual. Holding V (with ⌘) for a moment opens the switcher; while ⌘ stays down,
-/// V or ↓ moves down, ⇧V or ↑ moves up, 1–9 jump, Esc cancels. Releasing ⌘ pastes the selected entry
+/// V or ↓ moves down, ⇧V or ↑ moves up, 1–9 jump to the first nine, Esc cancels. Releasing ⌘ pastes the selected entry
 /// into the app that was in front. Needs Accessibility (a session event tap).
 @MainActor
 final class PasteSwitcher {
@@ -183,7 +183,9 @@ final class SwitcherOverlay {
 
     private let state = State()
     private var panel: NSPanel?
-    private static let size = NSSize(width: 560, height: 520)
+    private static let size = NSSize(width: 560, height: 640)
+    /// Height of the scrolling list inside the card (the header and padding take the rest).
+    static let listHeight: CGFloat = 560
 
     var selectedEntry: ClipEntry? {
         state.entries.indices.contains(state.selected) ? state.entries[state.selected] : nil
@@ -270,23 +272,33 @@ struct SwitcherView: View {
             .padding(.top, 12)
             .padding(.bottom, 8)
 
-            VStack(spacing: 2) {
-                ForEach(Array(state.entries.enumerated()), id: \.element.id) { index, entry in
-                    SwitcherRow(entry: entry, index: index, isSelected: index == state.selected,
-                                isCurrent: entry.id == model.currentEntryId, details: model.details[entry.id])
-                        .background {
-                            if index == state.selected {
-                                RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                    .fill(BrandIcons.accent.opacity(0.18))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
-                                        .stroke(BrandIcons.accent.opacity(0.75), lineWidth: 1.2))
-                                    .matchedGeometryEffect(id: "selection", in: highlight)
-                            }
+            ScrollViewReader { proxy in
+                ScrollView(.vertical, showsIndicators: state.entries.count > 9) {
+                    LazyVStack(spacing: 2) {
+                        ForEach(Array(state.entries.enumerated()), id: \.element.id) { index, entry in
+                            SwitcherRow(entry: entry, index: index, isSelected: index == state.selected,
+                                        isCurrent: entry.id == model.currentEntryId, details: model.details[entry.id])
+                                .id(index)
+                                .background {
+                                    if index == state.selected {
+                                        RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                            .fill(BrandIcons.accent.opacity(0.18))
+                                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                                .stroke(BrandIcons.accent.opacity(0.75), lineWidth: 1.2))
+                                            .matchedGeometryEffect(id: "selection", in: highlight)
+                                    }
+                                }
                         }
+                    }
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 10)
                 }
+                .frame(maxHeight: SwitcherOverlay.listHeight)
+                .onChange(of: state.selected) { _, index in
+                    withAnimation(.easeOut(duration: 0.15)) { proxy.scrollTo(index) }
+                }
+                .onChange(of: state.entries.first?.id) { _, _ in proxy.scrollTo(0, anchor: .top) }
             }
-            .padding(.horizontal, 8)
-            .padding(.bottom, 10)
         }
         .frame(width: 540)
         .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
@@ -330,11 +342,13 @@ struct SwitcherRow: View {
                         .font(.system(size: 10.5))
                         .foregroundStyle(.secondary)
                         .monospacedDigit()
+                    if index < 9 {
                     Text("\(index + 1)")
                         .font(.system(size: 10, weight: .bold, design: .rounded))
                         .foregroundStyle(isSelected ? .white : .secondary)
                         .frame(width: 16, height: 16)
                         .background(isSelected ? BrandIcons.accent : Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+                    }
                 }
 
                 Text(isSelected ? String(entry.text.prefix(600)) : entry.preview(140))
